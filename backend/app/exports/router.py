@@ -2,14 +2,19 @@ import csv
 import io
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.audit.service import verify_audit_chain
+from app.audit.service import record_audit_event, verify_audit_chain
 from app.core.auth import Actor, get_current_actor
 from app.db.models import ApprovalRequest, AuditEvent, Invoice, PurchaseOrder, ThreeWayMatch
 from app.db.session import get_db
+from app.exports.erp import (
+    build_netsuite_journal_csv,
+    build_quickbooks_iif,
+    build_quickbooks_journal_csv,
+)
 from app.forecasting.engine import build_13_week_forecast
 from app.forecasting.schemas import ForecastScenarioRequest
 from app.llm.router import LLMRouter, get_llm_router
@@ -195,3 +200,85 @@ async def export_controller_pack_json(
             "rejected": sum(1 for a in approvals if a.status == "rejected"),
         },
     }
+
+
+@router.get("/quickbooks-journal.iif")
+async def export_quickbooks_iif(
+    db: AsyncSession = Depends(get_db),
+    actor: Actor = Depends(get_current_actor),
+) -> Response:
+    """Export reconciled/open invoices as balanced QuickBooks Desktop IIF journal entries."""
+    invoices = (
+        await db.execute(select(Invoice).order_by(Invoice.issue_date.asc()))
+    ).scalars().all()
+    iif_text = build_quickbooks_iif(invoices)
+    await record_audit_event(
+        db,
+        event_type="exports.quickbooks_iif",
+        actor=actor,
+        entity_type="erp_export",
+        entity_id="quickbooks-iif",
+        action="exported",
+        details={"invoice_count": len(invoices)},
+    )
+    await db.commit()
+    return Response(
+        content=iif_text,
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="quickbooks-journal.iif"'},
+    )
+
+
+@router.get("/quickbooks-journal.csv")
+async def export_quickbooks_csv(
+    db: AsyncSession = Depends(get_db),
+    actor: Actor = Depends(get_current_actor),
+) -> Response:
+    """Export double-entry journal lines in QuickBooks Online CSV format."""
+    invoices = (
+        await db.execute(select(Invoice).order_by(Invoice.issue_date.asc()))
+    ).scalars().all()
+    csv_text = build_quickbooks_journal_csv(invoices)
+    await record_audit_event(
+        db,
+        event_type="exports.quickbooks_csv",
+        actor=actor,
+        entity_type="erp_export",
+        entity_id="quickbooks-csv",
+        action="exported",
+        details={"invoice_count": len(invoices)},
+    )
+    await db.commit()
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="quickbooks-journal.csv"'},
+    )
+
+
+@router.get("/netsuite-journal.csv")
+async def export_netsuite_csv(
+    subsidiary: str = Query(default="HQ", min_length=1, max_length=64),
+    db: AsyncSession = Depends(get_db),
+    actor: Actor = Depends(get_current_actor),
+) -> Response:
+    """Export balanced NetSuite Journal Entry CSV import rows."""
+    invoices = (
+        await db.execute(select(Invoice).order_by(Invoice.issue_date.asc()))
+    ).scalars().all()
+    csv_text = build_netsuite_journal_csv(invoices, subsidiary=subsidiary)
+    await record_audit_event(
+        db,
+        event_type="exports.netsuite_csv",
+        actor=actor,
+        entity_type="erp_export",
+        entity_id="netsuite-csv",
+        action="exported",
+        details={"invoice_count": len(invoices), "subsidiary": subsidiary},
+    )
+    await db.commit()
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="netsuite-journal.csv"'},
+    )

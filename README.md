@@ -11,7 +11,7 @@
 - **AP/AR Matching (`/api/v1/reconciliation/ap-ar/propose`):** Normalizes bank/ledger memos and scores invoice settlement proposals behind Controller HITL approval gates.
 - **13-Week Cash Flow Forecasting (`/api/v1/forecasting/cashflow`):** Projects 13 weekly cash buckets across open AR aging, AP payables, and recurring commitments with interactive scenario modeling (`POST /scenario`), buffer breach alerts, and AI commentary.
 - **Expense Auditing, JWT Auth & SOX Audit (`/api/v1/audit/`, `/api/v1/auth/`):** Evaluates receipt hashes, category caps, and tax classifications; enforces PBKDF2-backed JWT login/refresh or dev RBAC; and chains every event into a concurrency-safe SHA-256 SOX audit log.
-- **Async Jobs & Controller Exports (`/api/v1/jobs/`, `/api/v1/exports/`):** Dispatches batch reconciliation, AP/AR matching, and forecast snapshots (`inline`, `async`, or `redis` worker) and exports CSV/JSON controller close packets.
+- **Async Jobs & ERP Controller Exports (`/api/v1/jobs/`, `/api/v1/exports/`):** Dispatches batch reconciliation, AP/AR matching, and forecast snapshots (`inline`, `async`, or `redis` worker) and exports QuickBooks Desktop IIF, QuickBooks Online CSV, NetSuite Journal CSV, and controller close packets.
 
 ## Architecture & Engineering Standards
 

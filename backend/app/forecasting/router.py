@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,6 +7,11 @@ from app.core.auth import Actor, get_current_actor, require_roles
 from app.db.base import quantize_money, utcnow
 from app.db.models import CashAccountSnapshot, RecurringCommitment
 from app.db.session import get_db
+from app.forecasting.alerts import (
+    CashVarianceAlertRequest,
+    CashVarianceAlertsOut,
+    evaluate_cashflow_variance_alerts,
+)
 from app.forecasting.engine import build_13_week_forecast
 from app.forecasting.schemas import (
     CashAccountOut,
@@ -44,6 +49,49 @@ async def run_cashflow_scenario(
 ) -> ForecastResponseOut:
     """Model a custom 13-week cash flow sensitivity scenario against baseline."""
     return await build_13_week_forecast(db, llm_router=llm_router, scenario=scenario)
+
+
+@router.get("/cashflow/alerts", response_model=CashVarianceAlertsOut)
+async def get_baseline_cashflow_alerts(
+    min_cash_threshold: float = Query(default=100000.0, ge=0.0),
+    max_weekly_variance_pct: float = Query(default=10.0, ge=0.0, le=100.0),
+    max_weekly_drop_amount: float = Query(default=75000.0, ge=0.0),
+    db: AsyncSession = Depends(get_db),
+    llm_router: LLMRouter = Depends(get_llm_router),
+    _: Actor = Depends(get_current_actor),
+) -> CashVarianceAlertsOut:
+    """Evaluate baseline 13-week cash flow against liquidity & drop thresholds."""
+    baseline = await build_13_week_forecast(
+        db, llm_router=llm_router, scenario=ForecastScenarioRequest()
+    )
+    return evaluate_cashflow_variance_alerts(
+        baseline,
+        baseline,
+        min_cash_threshold=min_cash_threshold,
+        max_weekly_variance_pct=max_weekly_variance_pct,
+        max_weekly_drop_amount=max_weekly_drop_amount,
+    )
+
+
+@router.post("/cashflow/alerts", response_model=CashVarianceAlertsOut)
+async def evaluate_scenario_cashflow_alerts(
+    payload: CashVarianceAlertRequest,
+    db: AsyncSession = Depends(get_db),
+    llm_router: LLMRouter = Depends(get_llm_router),
+    _: Actor = Depends(get_current_actor),
+) -> CashVarianceAlertsOut:
+    """Compare a scenario forecast to baseline and trigger threshold variance alerts."""
+    baseline = await build_13_week_forecast(
+        db, llm_router=llm_router, scenario=ForecastScenarioRequest()
+    )
+    scenario = await build_13_week_forecast(db, llm_router=llm_router, scenario=payload.scenario)
+    return evaluate_cashflow_variance_alerts(
+        baseline,
+        scenario,
+        min_cash_threshold=payload.min_cash_threshold,
+        max_weekly_variance_pct=payload.max_weekly_variance_pct,
+        max_weekly_drop_amount=payload.max_weekly_drop_amount,
+    )
 
 
 @router.get("/commitments", response_model=list[RecurringCommitmentOut])
