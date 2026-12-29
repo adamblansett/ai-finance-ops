@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-finance-ops-backend"
-version = "1.1.0"
+version = "1.2.0"
 description = "Open-source, self-hosted AI finance operations platform for invoice reconciliation, AP/AR matching, cash flow forecasting, and expense auditing."
 requires-python = ">=3.12"
 license = {text = "MIT"}
@@ -26,6 +26,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+workforce-core = ["ai-workforce-core>=0.2.0"]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
