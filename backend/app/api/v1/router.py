@@ -6,6 +6,7 @@ from app.api.v1.overview import router as overview_router
 from app.audit.router import router as audit_router
 from app.exports.router import router as exports_router
 from app.forecasting.router import router as forecasting_router
+from app.handoffs.router import router as handoffs_router
 from app.ingestion.router import router as ingestion_router
 from app.jobs.router import router as jobs_router
 from app.reconciliation.router import router as reconciliation_router
@@ -22,3 +23,4 @@ api_v1_router.include_router(forecasting_router)
 api_v1_router.include_router(jobs_router)
 api_v1_router.include_router(exports_router)
 api_v1_router.include_router(seed_router)
+api_v1_router.include_router(handoffs_router)
