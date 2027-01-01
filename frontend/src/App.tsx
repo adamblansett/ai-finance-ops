@@ -457,6 +457,16 @@ export default function App() {
             />
           )}
         </main>
+
+        <footer
+          role="contentinfo"
+          className="border-t border-slate-200 bg-white/80 px-6 py-4 text-[11px] leading-relaxed text-slate-500"
+        >
+          <div className="mx-auto max-w-6xl">
+            <strong className="font-semibold text-slate-700">Important Financial &amp; Legal Disclaimer:</strong>{' '}
+            AI-assisted finance operations aid only—not financial, investment, accounting, tax, or legal advice, and does not guarantee SOX/GAAP/IFRS compliance. AI can make mistakes; verify all entries, forecasts, and ERP exports with a qualified CPA or controller. Provided &ldquo;as is&rdquo; under the MIT License at your own risk with no warranty or liability.
+          </div>
+        </footer>
       </div>
     </ErrorBoundary>
   );

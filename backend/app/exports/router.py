@@ -184,6 +184,12 @@ async def export_controller_pack_json(
     approvals = (await db.execute(select(ApprovalRequest))).scalars().all()
     matches = (await db.execute(select(ThreeWayMatch))).scalars().all()
     return {
+        "disclaimer": (
+            "AI-assisted finance operations aid only—not financial, investment, accounting, tax, "
+            "or legal advice, and does not guarantee SOX, GAAP, or IFRS compliance. AI can make "
+            "mistakes; verify independently with a qualified CPA or controller before posting, "
+            "filing, or reliance. Provided \"as is\" under the MIT License with no warranty or liability."
+        ),
         "audit_chain": chain.model_dump(),
         "forecast_13w": forecast.model_dump(mode="json"),
         "matches_summary": {
